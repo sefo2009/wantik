@@ -17,6 +17,8 @@ export const T = {
     generic: 'Something went wrong. Please try again.',
     welcome: 'Signed in as',
     next: 'The dashboard comes in the next step.',
+    logout: 'Logout',
+    loading: 'Loading…',
   },
   ar: {
     tag: 'شبكة وصول آمنة',
@@ -34,5 +36,7 @@ export const T = {
     generic: 'حدث خطأ. حاول مرة أخرى.',
     welcome: 'تم الدخول بحساب',
     next: 'لوحة التحكم في الخطوة القادمة.',
+    logout: 'تسجيل الخروج',
+    loading: 'جارٍ التحميل…',
   },
 } as const;

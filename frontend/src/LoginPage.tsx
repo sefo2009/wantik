@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ApiError, login } from './api';
+import { ApiError, login, logout, me } from './api';
 import type { SessionUser } from './api';
 import { T } from './i18n';
 import type { Lang } from './i18n';
@@ -26,6 +26,7 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -40,6 +41,18 @@ export default function LoginPage() {
       /* storage unavailable */
     }
   }, [lang]);
+
+  useEffect(() => {
+    let cancelled = false;
+    me().then((u) => {
+      if (cancelled) return;
+      setUser(u);
+      setChecking(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function messageFor(err: unknown): string {
     if (err instanceof ApiError) {
@@ -67,6 +80,13 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function onLogout() {
+    await logout();
+    setUser(null);
+    setUsername('');
+    setPassword('');
   }
 
   return (
@@ -104,11 +124,15 @@ export default function LoginPage() {
 
         <section className="card">
           <svg className="mwm" viewBox="0 0 694 110" role="img" aria-label="WANTIK"><use href="#wm" /></svg>
-          {user ? (
+          {checking ? (
+            <p className="sub" role="status">{t.loading}</p>
+          ) : user ? (
             <>
               <h1>{t.title}</h1>
               <p className="sub">{t.welcome}: <b dir="ltr">{user.username}</b> ({user.role})</p>
               <p className="msg info" role="status">{t.next}</p>
+              <div style={{ height: '1.2rem' }} />
+              <button className="btn" type="button" onClick={onLogout}>{t.logout}</button>
             </>
           ) : (
             <>

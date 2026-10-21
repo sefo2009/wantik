@@ -41,3 +41,22 @@ export async function login(
   const data = (await res.json()) as { user: SessionUser };
   return data.user;
 }
+
+export async function me(): Promise<SessionUser | null> {
+  try {
+    const res = await fetch(`${API}/auth/me`, { credentials: 'include' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { user?: SessionUser };
+    return data.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await fetch(`${API}/auth/logout`, { method: 'POST', credentials: 'include' });
+  } catch {
+    /* the cookie is cleared by the server; ignore network errors */
+  }
+}
