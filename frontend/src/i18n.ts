@@ -1,0 +1,38 @@
+export type Lang = 'en' | 'ar';
+
+export const T = {
+  en: {
+    tag: 'SECURE ACCESS NETWORK',
+    feat: 'Real-time monitoring • Encrypted connections • Threat defense',
+    b1: 'SECURE', b2: 'PRIVACY', b3: 'RELIABLE',
+    title: 'Welcome Back', sub: 'Sign in to your WANTIK',
+    user: 'Username', userPh: 'username', pass: 'Password', remember: 'Remember me',
+    forgot: 'Forgot password?', login: 'Login', wait: 'Checking',
+    other: 'العربية', show: 'Show password', hide: 'Hide password',
+    req: 'Enter your username and password.',
+    forgotMsg: 'Contact your system administrator to reset your password.',
+    invalid: 'Invalid username or password.',
+    locked: 'Too many attempts. Please try again in a few minutes.',
+    network: 'Cannot reach the server. Check your connection.',
+    generic: 'Something went wrong. Please try again.',
+    welcome: 'Signed in as',
+    next: 'The dashboard comes in the next step.',
+  },
+  ar: {
+    tag: 'شبكة وصول آمنة',
+    feat: 'مراقبة لحظية • اتصالات مشفّرة • حماية من التهديدات',
+    b1: 'آمن', b2: 'خصوصية', b3: 'موثوق',
+    title: 'أهلاً بعودتك', sub: 'سجّل الدخول إلى WANTIK',
+    user: 'اسم المستخدم', userPh: 'اسم المستخدم', pass: 'كلمة المرور', remember: 'تذكّرني',
+    forgot: 'نسيت كلمة المرور؟', login: 'تسجيل الدخول', wait: 'جارٍ التحقق',
+    other: 'English', show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور',
+    req: 'اكتب اسم المستخدم وكلمة المرور.',
+    forgotMsg: 'تواصل مع مسؤول النظام لإعادة تعيين كلمة المرور.',
+    invalid: 'اسم المستخدم أو كلمة المرور غير صحيحة.',
+    locked: 'محاولات كثيرة. حاول مرة أخرى بعد دقائق.',
+    network: 'تعذّر الوصول للسيرفر. تأكد من الاتصال.',
+    generic: 'حدث خطأ. حاول مرة أخرى.',
+    welcome: 'تم الدخول بحساب',
+    next: 'لوحة التحكم في الخطوة القادمة.',
+  },
+} as const;
