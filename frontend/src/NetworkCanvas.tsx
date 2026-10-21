@@ -8,7 +8,7 @@ interface Node {
   r: number;
 }
 
-const LINK_DISTANCE = 150;
+const LINK_DISTANCE = 160;
 
 export default function NetworkCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -22,12 +22,20 @@ export default function NetworkCanvas() {
     const ctx: CanvasRenderingContext2D = context;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const speed = reduceMotion ? 0.35 : 1;
+    const speed = reduceMotion ? 0.35 : 0.8;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let w = 0;
     let h = 0;
     let nodes: Node[] = [];
     let raf = 0;
+    let rgb = '70,110,190';
+    let alpha = 0.3;
+
+    const readColors = () => {
+      const s = getComputedStyle(document.documentElement);
+      rgb = s.getPropertyValue('--net-rgb').trim() || rgb;
+      alpha = parseFloat(s.getPropertyValue('--net-a')) || alpha;
+    };
 
     const resize = () => {
       w = window.innerWidth;
@@ -37,13 +45,13 @@ export default function NetworkCanvas() {
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.max(24, Math.min(60, Math.round((w * h) / 28000)));
+      const count = Math.max(20, Math.min(45, Math.round((w * h) / 35000)));
       nodes = Array.from({ length: count }, () => ({
         x: Math.random() * w,
         y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.6,
-        vy: (Math.random() - 0.5) * 0.6,
-        r: 1.5 + Math.random() * 1.8,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: (Math.random() - 0.5) * 0.5,
+        r: 1.2 + Math.random() * 1.4,
       }));
     };
 
@@ -57,14 +65,12 @@ export default function NetworkCanvas() {
         if (n.y < 0 || n.y > h) n.vy *= -1;
       }
 
-      ctx.shadowColor = 'rgba(80, 230, 255, 0.9)';
-      ctx.shadowBlur = 6;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1;
       for (let i = 0; i < nodes.length; i++) {
         for (let j = i + 1; j < nodes.length; j++) {
           const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
           if (d < LINK_DISTANCE) {
-            ctx.strokeStyle = `rgba(110, 235, 255, ${(1 - d / LINK_DISTANCE) * 0.75})`;
+            ctx.strokeStyle = `rgba(${rgb}, ${(1 - d / LINK_DISTANCE) * alpha})`;
             ctx.beginPath();
             ctx.moveTo(nodes[i].x, nodes[i].y);
             ctx.lineTo(nodes[j].x, nodes[j].y);
@@ -73,8 +79,7 @@ export default function NetworkCanvas() {
         }
       }
 
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = 'rgba(200, 250, 255, 0.95)';
+      ctx.fillStyle = `rgba(${rgb}, ${Math.min(alpha + 0.1, 0.6)})`;
       for (const n of nodes) {
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
@@ -84,12 +89,16 @@ export default function NetworkCanvas() {
       raf = requestAnimationFrame(frame);
     };
 
+    readColors();
     resize();
     frame();
     window.addEventListener('resize', resize);
+    const observer = new MutationObserver(readColors);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
+      observer.disconnect();
     };
   }, []);
 
