@@ -6,7 +6,9 @@ import { LangProvider, useLang } from './lang';
 import { ThemeProvider, ThemeToggle } from './theme';
 import LoginPage from './LoginPage';
 import Dashboard from './Dashboard';
+import Footer from './Footer';
 import './theme.css';
+import './app.css';
 
 function Root() {
   const { t } = useLang();
@@ -25,6 +27,10 @@ function Root() {
     };
   }, []);
 
+  useEffect(() => {
+    document.documentElement.dataset.view = user ? 'app' : 'auth';
+  }, [user]);
+
   async function onLogout() {
     await logout();
     setUser(null);
@@ -36,6 +42,7 @@ function Root() {
       <>
         <LoginPage onLogin={setUser} />
         <ThemeToggle floating />
+        <Footer fixed />
       </>
     );
   }
