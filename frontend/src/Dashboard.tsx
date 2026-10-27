@@ -1,19 +1,55 @@
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { SessionUser } from './api';
 import { useLang } from './lang';
-import { ThemeToggle } from './theme';
 import { Sprite } from './Graphics';
-import Areas from './Areas';
-import Servers from './Servers';
+import AreasPage from './AreasPage';
+import AreaDetail from './AreaDetail';
+import ServersPage from './ServersPage';
+import ServerNew from './ServerNew';
+import Devices from './Devices';
+import DeviceNew from './DeviceNew';
+import Groups from './Groups';
+import MonitorLog from './MonitorLog';
+import Clients from './Clients';
+import MapPage from './MapPage';
+import SupportPage from './SupportPage';
+import DishesPage from './DishesPage';
+import { useSupportUnread } from './useSupportUnread';
 import Footer from './Footer';
 import Icon from './Icons';
 import type { IconName } from './Icons';
+import Sidebar from './Sidebar';
+import Topbar from './Topbar';
+import { titleKey } from './navConfig';
+import { N } from './navText';
 import { S } from './appText';
-import { SV } from './serversText';
 
 interface Props {
   user: SessionUser;
   onLogout: () => void;
+}
+
+const DESKTOP = '(min-width: 901px)';
+
+function useDesktop(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(DESKTOP);
+      m.addEventListener('change', cb);
+      return () => m.removeEventListener('change', cb);
+    },
+    () => window.matchMedia(DESKTOP).matches,
+    () => true,
+  );
+}
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem('wt-sidebar') === 'collapsed';
+  } catch {
+    return false;
+  }
 }
 
 function Tile({ tone, icon, label, hint }: { tone: string; icon: IconName; label: string; hint: string }) {
@@ -76,65 +112,87 @@ function Soon({ icon }: { icon: IconName }) {
 }
 
 export default function Dashboard({ user, onLogout }: Props) {
-  const { t, lang, toggle } = useLang();
+  const { t, lang } = useLang();
+  const n = N[lang];
   const { pathname } = useLocation();
+  const desktop = useDesktop();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [drawer, setDrawer] = useState(false);
   const admin = user.role === 'admin';
+  const field = admin || user.role === 'technician';
+  const unread = useSupportUnread(field);
+  const iconOnly = collapsed && desktop;
+  const sidebarOpen = desktop ? !collapsed : drawer;
+
   const roleLabel =
     ({ admin: t.roleAdmin, technician: t.roleTechnician, viewer: t.roleViewer } as Record<string, string>)[user.role] ??
     user.role;
+  const key = titleKey(pathname, user.role);
+  const title = key ? n[key] : 'WANTIK';
 
-  const items: Array<{ to: string; label: string; icon: IconName; end: boolean }> = [
-    { to: '/', label: t.navHome, icon: 'home', end: true },
-    { to: '/map', label: t.navMap, icon: 'map', end: false },
-    { to: '/devices', label: t.navDevices, icon: 'devices', end: false },
-    ...(admin
-      ? [
-          { to: '/servers', label: SV[lang].nav, icon: 'server' as IconName, end: false },
-          { to: '/areas', label: t.navAreas, icon: 'areas' as IconName, end: false },
-        ]
-      : []),
-  ];
-  const current = items.find((i) => (i.end ? pathname === i.to : pathname.startsWith(i.to)));
+  function toggleSidebar() {
+    if (desktop) {
+      const next = !collapsed;
+      setCollapsed(next);
+      try {
+        localStorage.setItem('wt-sidebar', next ? 'collapsed' : 'open');
+      } catch {
+        /* storage unavailable */
+      }
+    } else {
+      setDrawer((d) => !d);
+    }
+  }
+
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawer(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [drawer]);
 
   return (
-    <div className="shell">
+    <div className={`app${iconOnly ? ' collapsed' : ''}${drawer ? ' drawer-open' : ''}`}>
       <Sprite />
-      <aside className="side">
-        <svg className="wm" viewBox="0 0 694 110" role="img" aria-label="WANTIK"><use href="#wm" /></svg>
-        <nav className="nav">
-          {items.map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.end}>
-              <Icon name={i.icon} />
-              <span>{i.label}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <div className="usercard">
-          <span className="avatar" aria-hidden="true">{[...user.username][0]?.toUpperCase() ?? '?'}</span>
-          <div>
-            <b dir="ltr">{user.username}</b>
-            <small>{roleLabel}</small>
-          </div>
-        </div>
-      </aside>
-      <div className="content">
-        <header className="top">
-          <h2>{current?.label ?? 'WANTIK'}</h2>
-          <div className="who">
-            <ThemeToggle />
-            <button className="pill" type="button" onClick={toggle}><Icon name="globe" />{t.other}</button>
-            <button className="pill" type="button" onClick={onLogout}><Icon name="logout" />{t.logout}</button>
-          </div>
-        </header>
-        <Routes>
-          <Route path="/" element={<Home username={user.username} />} />
-          <Route path="/map" element={<Soon icon="map" />} />
-          <Route path="/devices" element={<Soon icon="devices" />} />
-          {admin && <Route path="/servers" element={<Servers />} />}
-          {admin && <Route path="/areas" element={<Areas />} />}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        <Footer />
+      <Sidebar user={user} roleLabel={roleLabel} collapsed={iconOnly} onNavigate={() => setDrawer(false)} />
+      {drawer && <button type="button" className="sb-scrim" aria-label={n.closeMenu} tabIndex={-1} onClick={() => setDrawer(false)} />}
+      <div className="app-main">
+        <Topbar
+          title={title}
+          unread={unread}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={toggleSidebar}
+          onLogout={onLogout}
+        />
+        <main className="app-content">
+          <Routes>
+            <Route path="/" element={<Home username={user.username} />} />
+            <Route path="/notifications" element={<Soon icon="bell" />} />
+            <Route path="/devices" element={<Devices user={user} />} />
+            <Route path="/map" element={<MapPage user={user} />} />
+            {field && <Route path="/support" element={<SupportPage user={user} />} />}
+            {admin && <Route path="/devices/new" element={<DeviceNew user={user} />} />}
+            {admin && <Route path="/devices/log" element={<MonitorLog />} />}
+            {admin && <Route path="/groups" element={<Groups key="list" />} />}
+            {admin && <Route path="/groups/new" element={<Groups key="new" startCreate />} />}
+            {admin && <Route path="/clients" element={<Clients />} />}
+            {admin && <Route path="/dishes" element={<Navigate to="/dishes/send" replace />} />}
+            {admin && <Route path="/dishes/send" element={<DishesPage kind="send" />} />}
+            {admin && <Route path="/dishes/receive" element={<DishesPage kind="receive" />} />}
+            {admin && <Route path="/servers" element={<ServersPage />} />}
+            {admin && <Route path="/servers/new" element={<ServerNew />} />}
+            {admin && <Route path="/servers/backup" element={<Soon icon="backup" />} />}
+            {admin && <Route path="/areas" element={<AreasPage />} />}
+            {admin && <Route path="/areas/:id" element={<AreaDetail user={user} />} />}
+            {admin && <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />}
+            {admin && <Route path="/settings/profile" element={<Soon icon="user" />} />}
+            {admin && <Route path="/settings/password" element={<Soon icon="key" />} />}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <Footer />
+        </main>
       </div>
     </div>
   );

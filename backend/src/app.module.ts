@@ -9,6 +9,10 @@ import { AuthModule } from './auth/auth.module';
 import { AreasModule } from './areas/areas.module';
 import { ServersModule } from './servers/servers.module';
 import { DevicesModule } from './devices/devices.module';
+import { GroupsModule } from './groups/groups.module';
+import { ClientsModule } from './clients/clients.module';
+import { SupportModule } from './support/support.module';
+import { DishesModule } from './dishes/dishes.module';
 import { CryptoModule } from './crypto/crypto.module';
 
 @Module({
@@ -33,6 +37,10 @@ import { CryptoModule } from './crypto/crypto.module';
     AreasModule,
     ServersModule,
     DevicesModule,
+    GroupsModule,
+    ClientsModule,
+    SupportModule,
+    DishesModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

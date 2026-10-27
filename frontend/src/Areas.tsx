@@ -8,7 +8,7 @@ import PasswordField from './PasswordField';
 import { A } from './areasText';
 import type { AreasText } from './areasText';
 
-interface Creds {
+export interface Creds {
   areaName: string;
   username: string;
   password: string;
@@ -37,7 +37,7 @@ function serverError(err: unknown, x: AreasText): { name?: string; username?: st
   return { form: x.generic };
 }
 
-function CreateDialog({ x, onClose, onCreated }: { x: AreasText; onClose: () => void; onCreated: (c: Creds) => void }) {
+export function CreateDialog({ x, onClose, onCreated }: { x: AreasText; onClose: () => void; onCreated: (c: Creds) => void }) {
   const nameId = useId();
   const userId = useId();
   const [name, setName] = useState('');
@@ -94,7 +94,7 @@ function CreateDialog({ x, onClose, onCreated }: { x: AreasText; onClose: () => 
   );
 }
 
-function ResetDialog({ x, area, onClose, onDone }: { x: AreasText; area: Area; onClose: () => void; onDone: (c: Creds) => void }) {
+export function ResetDialog({ x, area, onClose, onDone }: { x: AreasText; area: Area; onClose: () => void; onDone: (c: Creds) => void }) {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState<string>('');
   const [form, setForm] = useState('');
@@ -132,7 +132,7 @@ function ResetDialog({ x, area, onClose, onDone }: { x: AreasText; area: Area; o
   );
 }
 
-function OffDialog({ x, area, onClose, onDone }: { x: AreasText; area: Area; onClose: () => void; onDone: () => void }) {
+export function OffDialog({ x, area, onClose, onDone }: { x: AreasText; area: Area; onClose: () => void; onDone: () => void }) {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState('');
 
@@ -162,7 +162,7 @@ function OffDialog({ x, area, onClose, onDone }: { x: AreasText; area: Area; onC
   );
 }
 
-function CredsDialog({ x, creds, onClose }: { x: AreasText; creds: Creds; onClose: () => void }) {
+export function CredsDialog({ x, creds, onClose }: { x: AreasText; creds: Creds; onClose: () => void }) {
   const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
   const text = `${x.lblArea}: ${creds.areaName}\n${x.lblUser}: ${creds.username}\n${x.lblPass}: ${creds.password}`;
 
