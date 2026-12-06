@@ -20,10 +20,12 @@ export interface Area {
 export class ApiError extends Error {
   status: number;
   code: string;
-  constructor(status: number, code: string) {
+  detail?: string;
+  constructor(status: number, code: string, detail?: string) {
     super(code);
     this.status = status;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -39,17 +41,13 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     throw new ApiError(0, 'NETWORK');
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { code?: string } | null;
-    throw new ApiError(res.status, body?.code ?? 'UNKNOWN');
+    const body = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
+    throw new ApiError(res.status, body?.code ?? 'UNKNOWN', typeof body?.detail === 'string' ? body.detail : undefined);
   }
   return (await res.json()) as T;
 }
 
-export async function login(
-  username: string,
-  password: string,
-  remember: boolean,
-): Promise<SessionUser> {
+export async function login(username: string, password: string, remember: boolean): Promise<SessionUser> {
   const data = await request<{ user: SessionUser }>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ username, password, remember }),

@@ -45,10 +45,10 @@ function Bell({ unread }: { unread: number }) {
           <b>{n.bell}</b>
           <div className="tb-empty">
             <Icon name="bell" size={28} />
-            <p>{unread > 0 ? `${unread} ${lang === 'ar' ? 'رسالة دعم غير مقروءة' : 'unread support messages'}` : n.noNotifTitle}</p>
+            <p>{unread > 0 ? `${unread} ${lang === 'ar' ? 'إشعار جديد' : 'new'}` : n.noNotifTitle}</p>
             <small>{n.noNotifBody}</small>
           </div>
-          <Link className="link"to="/support" onClick={() => setOpen(false)}>{n.viewAll}</Link>
+          <Link className="link"to="/notifications" onClick={() => setOpen(false)}>{n.viewAll}</Link>
         </div>
       )}
     </div>

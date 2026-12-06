@@ -150,6 +150,14 @@ export class MonitorService implements OnModuleInit, OnModuleDestroy {
           [t.id, next, r.latencyMs, r.error],
         );
       }
+            if (before?.status !== next && (before !== undefined || next === 'offline')) {
+        await m.query(
+          `INSERT INTO notifications (kind, severity, title, ref_type, ref_id)
+           SELECT $2::text, $3::text, d.name, 'device', d.id::text
+           FROM devices d WHERE d.id = $1 AND d.notify_enabled`,
+          [t.id, next === 'online' ? 'device_online' : 'device_offline', next === 'online' ? 'info' : 'critical'],
+        );
+      }
       return next;
     });
   }

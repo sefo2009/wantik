@@ -13,10 +13,15 @@ import { GroupsModule } from './groups/groups.module';
 import { ClientsModule } from './clients/clients.module';
 import { SupportModule } from './support/support.module';
 import { DishesModule } from './dishes/dishes.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { TelegramModule } from './telegram/telegram.module';
+import { BackupsModule } from './backups/backups.module';
+import { HealthModule } from './health/health.module';
+import { CardsModule } from './cards/cards.module';
 import { CryptoModule } from './crypto/crypto.module';
-
+import { FieldModule } from './field/field.module';
 @Module({
-  imports: [
+  imports: [FieldModule,
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
     TypeOrmModule.forRootAsync({
@@ -41,6 +46,11 @@ import { CryptoModule } from './crypto/crypto.module';
     ClientsModule,
     SupportModule,
     DishesModule,
+        NotificationsModule,
+            TelegramModule,
+                BackupsModule,
+                    HealthModule,
+    CardsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

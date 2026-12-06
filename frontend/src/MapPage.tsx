@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { SessionUser } from './api';
-import { listAreaOverview } from './areasOverviewApi';
+import { listAreasGeo, saveAreaView } from './areasGeoApi';
+import type { AreaGeo } from './areasGeoApi';
 import { listDeviceRows } from './devicesTableApi';
 import type { DeviceRow, DeviceStatus } from './devicesTableApi';
 import { createDraft, updateDeviceLocation } from './mapApi';
@@ -15,8 +17,10 @@ import type { MapText } from './mapText';
 import './table.css';
 import './monitor.css';
 import './mapview.css';
+import './picker.css';
+import { layerLabel, makeBase } from './tiles';
 
-type Layer = 'street' | 'satellite' | 'hybrid';
+type Layer = 'street' | 'satellite';
 type Filter = 'all' | DeviceStatus;
 
 const COLOR: Record<DeviceStatus, string> = {
@@ -26,30 +30,24 @@ const COLOR: Record<DeviceStatus, string> = {
   draft: '#e59a14',
 };
 
-const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const SAT = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const LABELS =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 
-function makeLayers(layer: Layer): L.TileLayer[] {
-  if (layer === 'street') return [L.tileLayer(OSM, { attribution: '© OpenStreetMap contributors', maxZoom: 19 })];
-  const sat = L.tileLayer(SAT, { attribution: 'Tiles © Esri', maxZoom: 19 });
-  return layer === 'satellite' ? [sat] : [sat, L.tileLayer(LABELS, { maxZoom: 19 })];
-}
+
+const NAMES_FROM_ZOOM = 16;
+
+
 
 const FILTERS: Filter[] = ['all', 'online', 'offline', 'unchecked', 'draft'];
-const BUBBLE_ZOOM = 11;
 
 const statusLabel = (s: DeviceStatus, m: MapText): string =>
   s === 'online' ? m.stOnline : s === 'offline' ? m.stOffline : s === 'draft' ? m.stDraft : m.stUnchecked;
 
-const pinIcon = (s: DeviceStatus): L.DivIcon =>
+const dotIcon = (s: DeviceStatus): L.DivIcon =>
   L.divIcon({
-    className: 'wt-pin',
-    html: `<span class="wt-pin-dot" style="background:${COLOR[s]}"></span>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 26],
-    popupAnchor: [0, -24],
+    className: 'wt-dot',
+    html: `<span style="background:${COLOR[s]};width:18px;height:18px"></span>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    popupAnchor: [0, -10],
   });
 
 function DraftDialog({
@@ -110,41 +108,59 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
   const m = MP[lang];
   const admin = user.role === 'admin';
   const tech = user.role === 'technician';
+  const [params] = useSearchParams();
+  const focusId = params.get('device');
+  // A technician only ever sees the village of their own account.
+  const scopeArea = lockedAreaId ?? (tech ? (user.areaId ?? undefined) : undefined);
 
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const tiles = useRef<L.TileLayer[]>([]);
   const pins = useRef<L.LayerGroup | null>(null);
+  const villagePins = useRef<L.LayerGroup | null>(null);
   const me = useRef<L.CircleMarker | null>(null);
   const fitted = useRef(false);
+  const markers = useRef<Map<string, L.Marker>>(new Map());
+  const pendingOpen = useRef<string | null>(null);
+  const focused = useRef<string | null>(null);
 
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [areaNames, setAreaNames] = useState<Array<{ id: string; name: string }>>([]);
+  const [geo, setGeo] = useState<AreaGeo[]>([]);
+  const [geoReady, setGeoReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [layer, setLayer] = useState<Layer>('street');
+  const [layer, setLayer] = useState<Layer>('satellite');
   const [filter, setFilter] = useState<Filter>('all');
   const [areaId, setAreaId] = useState('');
-  const [bubbleZoom, setBubbleZoom] = useState(true);
   const [editMode, setEditMode] = useState(false);
   const [addMode, setAddMode] = useState(false);
   const [draftAt, setDraftAt] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const load = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const r = await listDeviceRows({ sort: 'name', dir: 'asc', page: 1, pageSize: 1000, areaId: lockedAreaId });
-      setDevices(r.items);
-      setTotal(r.total);
-      setError(false);
-    } catch {
-      if (!quiet) setError(true);
-    } finally {
-      if (!quiet) setLoading(false);
-    }
+  const load = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setLoading(true);
+      try {
+        const r = await listDeviceRows({ sort: 'name', dir: 'asc', page: 1, pageSize: 1000, areaId: scopeArea });
+        setDevices(r.items);
+        setTotal(r.total);
+        setError(false);
+      } catch {
+        if (!quiet) setError(true);
+      } finally {
+        if (!quiet) setLoading(false);
+      }
+    },
+    [scopeArea],
+  );
+
+  const loadGeo = useCallback(() => {
+    listAreasGeo()
+      .then(setGeo)
+      .catch(() => undefined)
+      .finally(() => setGeoReady(true));
   }, []);
 
   useEffect(() => {
@@ -154,28 +170,35 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
   }, [load]);
 
   useEffect(() => {
-    if (!admin) return;
-    listAreaOverview()
-      .then((a) => setAreaNames(a.filter((x) => x.isActive).map((x) => ({ id: x.id, name: x.name }))))
-      .catch(() => undefined);
-  }, [admin]);
+    loadGeo();
+  }, [loadGeo]);
 
+  // Create the map once.
   useEffect(() => {
     const el = box.current;
     if (!el || map.current) return;
-    const mp = L.map(el).setView([30.04, 31.23], 6);
+    const mp = L.map(el).setView([29.5, 31], 7);
     map.current = mp;
     pins.current = L.layerGroup().addTo(mp);
-    mp.on('zoomend', () => setBubbleZoom(mp.getZoom() < BUBBLE_ZOOM));
+    villagePins.current = L.layerGroup().addTo(mp);
+    const sync = () => {
+      const z = mp.getZoom();
+      el.classList.toggle('names-on', z >= NAMES_FROM_ZOOM);
+      el.classList.toggle('v-on', z < NAMES_FROM_ZOOM);
+    };
+    mp.on('zoomend', sync);
+    sync();
     const t = setTimeout(() => mp.invalidateSize(), 0);
     return () => {
       clearTimeout(t);
       mp.remove();
       map.current = null;
       pins.current = null;
+      villagePins.current = null;
       tiles.current = [];
       me.current = null;
       fitted.current = false;
+      markers.current.clear();
     };
   }, []);
 
@@ -183,13 +206,13 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
     const mp = map.current;
     if (!mp) return;
     tiles.current.forEach((t) => t.remove());
-    tiles.current = makeLayers(layer);
+    tiles.current = makeBase(layer);
     tiles.current.forEach((t) => t.addTo(mp));
   }, [layer]);
 
   const options = (() => {
     const byId = new Map<string, string>();
-    areaNames.forEach((a) => byId.set(a.id, a.name));
+    geo.forEach((a) => byId.set(a.id, a.name));
     devices.forEach((d) => {
       if (!byId.has(d.areaId)) byId.set(d.areaId, d.areaName);
     });
@@ -200,63 +223,111 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
   const shown = scoped.filter((d) => filter === 'all' || d.status === filter);
   const count = (f: Filter): number => (f === 'all' ? scoped.length : scoped.filter((d) => d.status === f).length);
   const countIn = (id: string): number => devices.filter((d) => d.areaId === id).length;
-  const bubbles = areaId === '' && bubbleZoom && options.length > 1;
 
-  const fitTo = useCallback((list: DeviceRow[]) => {
+  const fitPoints = useCallback((points: L.LatLngTuple[]) => {
     const mp = map.current;
-    if (!mp || list.length === 0) return;
-    mp.fitBounds(L.latLngBounds(list.map((d) => [d.latitude, d.longitude] as L.LatLngTuple)).pad(0.2), { maxZoom: 16 });
+    if (!mp || points.length === 0) return;
+    if (points.length === 1) mp.setView(points[0], 16);
+    else mp.fitBounds(L.latLngBounds(points).pad(0.25), { maxZoom: 16 });
   }, []);
 
+  const fitTo = useCallback((list: DeviceRow[]) => fitPoints(list.map((d) => [d.latitude, d.longitude] as L.LatLngTuple)), [fitPoints]);
+
+  // Opens the popup of the device the person came for, as soon as its dot exists.
+  const openPending = () => {
+    const id = pendingOpen.current;
+    if (!id) return;
+    const mk = markers.current.get(id);
+    if (!mk) return;
+    pendingOpen.current = null;
+    mk.openPopup();
+  };
+
+  // First view: every village with its name. A technician opens on their own village.
   useEffect(() => {
-    if (!fitted.current && devices.length > 0) {
-      fitTo(devices);
+    if (fitted.current || !geoReady || loading) return;
+    const own = scopeArea ? geo.find((a) => a.id === scopeArea) : undefined;
+    if (own?.centerLat != null && own.centerLng != null) {
+      map.current?.setView([own.centerLat, own.centerLng], own.zoom);
+      fitted.current = true;
+      return;
+    }
+    const points: L.LatLngTuple[] = [
+      ...geo.filter((a) => a.centerLat != null && a.centerLng != null).map((a) => [a.centerLat as number, a.centerLng as number] as L.LatLngTuple),
+      ...devices.map((d) => [d.latitude, d.longitude] as L.LatLngTuple),
+    ];
+    if (points.length > 0) {
+      fitPoints(points);
       fitted.current = true;
     }
-  }, [devices, fitTo]);
+  }, [geo, geoReady, devices, loading, scopeArea, fitPoints]);
 
+  // "?device=ID": go to that device, zoom in and open its details.
   useEffect(() => {
-    if (!fitted.current) return;
-    fitTo(areaId ? devices.filter((d) => d.areaId === areaId) : devices);
-    // Only when the chosen area changes, not on every refresh.
+    const mp = map.current;
+    if (!mp || !focusId || focused.current === focusId) return;
+    const d = devices.find((x) => x.id === focusId);
+    if (!d) return;
+    focused.current = focusId;
+    fitted.current = true;
+    pendingOpen.current = d.id;
+    if (filter !== 'all') setFilter('all');
+    if (areaId && d.areaId !== areaId) setAreaId('');
+    mp.setView([d.latitude, d.longitude], 18);
+    openPending();
+    // Runs when the devices arrive or the target changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [devices, focusId]);
+
+  // Choosing a village goes to its saved place.
+  useEffect(() => {
+    if (!fitted.current || pendingOpen.current) return;
+    const a = areaId ? geo.find((x) => x.id === areaId) : undefined;
+    if (a?.centerLat != null && a.centerLng != null) map.current?.setView([a.centerLat, a.centerLng], a.zoom);
+    else if (areaId) fitTo(devices.filter((d) => d.areaId === areaId));
+    else {
+      const points: L.LatLngTuple[] = [
+        ...geo.filter((x) => x.centerLat != null && x.centerLng != null).map((x) => [x.centerLat as number, x.centerLng as number] as L.LatLngTuple),
+        ...devices.map((d) => [d.latitude, d.longitude] as L.LatLngTuple),
+      ];
+      fitPoints(points);
+    }
+    // Only when the chosen village changes, not on every refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaId]);
 
+  // Village names.
+  useEffect(() => {
+    const group = villagePins.current;
+    if (!group) return;
+    group.clearLayers();
+    geo.forEach((a) => {
+      if (a.centerLat == null || a.centerLng == null) return;
+      const el = document.createElement('div');
+      el.className = 'wt-village';
+      const name = document.createElement('b');
+      name.textContent = a.name;
+      const num = document.createElement('small');
+      num.textContent = `${countIn(a.id)} ${m.devicesWord}`;
+      el.append(name, num);
+      const marker = L.marker([a.centerLat, a.centerLng], {
+        icon: L.divIcon({ className: 'wt-village-wrap', html: el, iconSize: [0, 0], iconAnchor: [0, 0] }),
+        title: a.name,
+        keyboard: true,
+      });
+      if (admin) marker.on('click', () => setAreaId(a.id));
+      marker.addTo(group);
+    });
+    // The counts come from `devices`, which is listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geo, devices, lang, admin]);
+
+  // Device dots with their names.
   useEffect(() => {
     const group = pins.current;
     if (!group) return;
     group.clearLayers();
-
-    if (bubbles) {
-      const groups = new Map<string, { name: string; list: DeviceRow[] }>();
-      shown.forEach((d) => {
-        const g = groups.get(d.areaId) ?? { name: d.areaName, list: [] };
-        g.list.push(d);
-        groups.set(d.areaId, g);
-      });
-      groups.forEach((g, id) => {
-        const lat = g.list.reduce((s, d) => s + d.latitude, 0) / g.list.length;
-        const lng = g.list.reduce((s, d) => s + d.longitude, 0) / g.list.length;
-        const bad = g.list.some((d) => d.status === 'offline');
-        const good = g.list.some((d) => d.status === 'online');
-        const el = document.createElement('div');
-        el.className = 'wt-bubble';
-        el.style.background = bad ? '#e5566f' : good ? '#12a37b' : '#7a8a82';
-        const name = document.createElement('b');
-        name.textContent = g.name;
-        const num = document.createElement('span');
-        num.textContent = `${g.list.length} ${m.devicesWord}`;
-        el.append(name, num);
-        const marker = L.marker([lat, lng], {
-          icon: L.divIcon({ className: 'wt-bubble-wrap', html: el, iconSize: [96, 44], iconAnchor: [48, 22] }),
-          title: g.name,
-          keyboard: true,
-        });
-        marker.on('click', () => setAreaId(id));
-        marker.addTo(group);
-      });
-      return;
-    }
+    markers.current.clear();
 
     const row = (label: string, value: string): HTMLElement => {
       const r = document.createElement('div');
@@ -306,30 +377,25 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
       }
       const links = document.createElement('div');
       links.className = 'mp-links';
-      const link = (href: string, text: string, alt: boolean): HTMLAnchorElement => {
-        const a = document.createElement('a');
-        a.className = alt ? 'mp-dir alt' : 'mp-dir';
-        a.href = href;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.textContent = text;
-        return a;
-      };
-      links.append(
-        link(`https://www.google.com/maps/dir/?api=1&destination=${d.latitude},${d.longitude}&travelmode=driving`, m.directions, false),
-        link(`https://earth.google.com/web/@${d.latitude},${d.longitude},0a,800d,35y,0h,0t,0r`, m.earth, true),
-      );
+      const a = document.createElement('a');
+      a.className = 'mp-dir';
+      a.href = `https://www.google.com/maps/dir/?api=1&destination=${d.latitude},${d.longitude}&travelmode=driving`;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = m.directions;
+      links.append(a);
       root.append(links);
       return root;
     };
 
     shown.forEach((d) => {
       const marker = L.marker([d.latitude, d.longitude], {
-        icon: pinIcon(d.status),
+        icon: dotIcon(d.status),
         draggable: editMode,
         title: d.name,
         keyboard: true,
       });
+      marker.bindTooltip(d.name, { permanent: true, direction: 'top', offset: [0, -8], className: 'wt-name' });
       marker.bindPopup(() => popup(d), { minWidth: 230 });
       marker.on('dragend', () => {
         const p = marker.getLatLng();
@@ -348,10 +414,12 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
           });
       });
       marker.addTo(group);
+      markers.current.set(d.id, marker);
     });
+    openPending();
     // `shown` is derived from devices, areaId and filter, which are listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [devices, filter, areaId, editMode, lang, bubbles]);
+  }, [devices, filter, areaId, editMode, lang]);
 
   useEffect(() => {
     const mp = map.current;
@@ -368,17 +436,17 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
     };
   }, [addMode]);
 
-  function openGoogle(kind: 'maps' | 'earth') {
+  async function saveView() {
     const mp = map.current;
-    if (!mp) return;
+    if (!mp || !areaId) return;
     const c = mp.getCenter();
-    const z = Math.round(mp.getZoom());
-    const pos = `${c.lat.toFixed(6)},${c.lng.toFixed(6)}`;
-    const url =
-      kind === 'maps'
-        ? `https://www.google.com/maps/@${pos},${z}z${layer === 'street' ? '' : '/data=!3m1!1e3'}`
-        : `https://earth.google.com/web/@${pos},0a,${Math.max(300, Math.round(35_000_000 / 2 ** z))}d,35y,0h,0t,0r`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    try {
+      await saveAreaView(areaId, c.lat, c.lng, mp.getZoom());
+      setNotice({ ok: true, text: lang === 'ar' ? 'تم حفظ مكان البلد' : 'Village place saved' });
+      loadGeo();
+    } catch {
+      setNotice({ ok: false, text: m.saveFail });
+    }
   }
 
   function locate() {
@@ -417,7 +485,7 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
       </div>
 
       <div className="actbar">
-        {!tech && !lockedAreaId && options.length > 0 && (
+        {admin && !lockedAreaId && options.length > 0 && (
           <label className="area-pick">
             <Icon name="areas" size={18} />
             <span>{m.areaLabel}</span>
@@ -429,32 +497,19 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
             </select>
           </label>
         )}
-        <div className="seg" role="group" aria-label={m.layers}>
-          <button type="button" className={layer === 'street' ? 'on' : ''} aria-pressed={layer === 'street'} onClick={() => setLayer('street')}>
-            <Icon name="map" size={16} /> {m.street}
+        {admin && areaId && (
+          <button type="button" className="xbtn plum" onClick={() => void saveView()}>
+            <Icon name="pin" size={16} />
+            {lang === 'ar' ? 'حفظ العرض كمكان للبلد' : 'Save this view as the village place'}
           </button>
-          <button type="button" className={layer === 'satellite' ? 'on' : ''} aria-pressed={layer === 'satellite'} onClick={() => setLayer('satellite')}>
-            <Icon name="globe" size={16} /> {m.satellite}
-          </button>
-          <button type="button" className={layer === 'hybrid' ? 'on' : ''} aria-pressed={layer === 'hybrid'} onClick={() => setLayer('hybrid')}>
-            <Icon name="list" size={16} /> {m.hybrid}
-          </button>
-        </div>
+        )}
         <button type="button" className="xbtn teal" disabled={locating} onClick={locate}>
           <Icon name="pin" size={16} />
           {locating ? m.locating : m.locate}
         </button>
-        <button type="button" className="xbtn ghost" onClick={() => fitTo(shown)}>
+        <button type="button" className="xbtn ghost" onClick={() => setAreaId((a) => (a ? '' : a))}>
           <Icon name="expand" size={16} />
           {m.fit}
-        </button>
-        <button type="button" className="xbtn amber" onClick={() => openGoogle('maps')}>
-          <Icon name="map" size={16} />
-          {m.googleMaps}
-        </button>
-        <button type="button" className="xbtn plum" onClick={() => openGoogle('earth')}>
-          <Icon name="globe" size={16} />
-          {m.googleEarth}
         </button>
         <span className="sp" />
         {tech && (
@@ -510,6 +565,16 @@ export default function MapPage({ user, lockedAreaId }: { user: SessionUser; loc
 
       <div className="map-shell">
         <div className="map-box" style={{ height: 'calc(100vh - 380px)', minHeight: 480 }} ref={box} role="application" aria-label={m.title} />
+        <div className="pk-layers" role="radiogroup" aria-label={m.layers} style={{ right: '.6rem', left: 'auto', insetInlineEnd: 'auto' }}>
+          <label>
+            <input type="radio" name="map-layer" checked={layer === 'street'} onChange={() => setLayer('street')} />
+            {layerLabel('street', lang)}
+          </label>
+          <label>
+            <input type="radio" name="map-layer" checked={layer === 'satellite'} onChange={() => setLayer('satellite')} />
+            {layerLabel('satellite', lang)}
+          </label>
+        </div>
       </div>
       {!loading && !error && devices.length === 0 && <p className="note">{m.emptyHint}</p>}
 

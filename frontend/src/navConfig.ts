@@ -27,6 +27,19 @@ export const NAV: NavItem[] = [
   { to: '/', label: 'home', icon: 'home', roles: ALL, end: true },
   { to: '/notifications', label: 'notifications', icon: 'bell', roles: ALL },
   { to: '/support', label: 'support', icon: 'chat', roles: FIELD },
+    {
+    to: '/cards',
+    label: 'cards',
+    icon: 'ticket',
+    roles: ADMIN,
+    children: [
+      { to: '/cards/batches', label: 'cardsBatches', icon: 'list', roles: ADMIN },
+      { to: '/cards/batches/new', label: 'cardsNewBatch', icon: 'plus', roles: ADMIN },
+      { to: '/cards/packages', label: 'cardsPackages', icon: 'bolt', roles: ADMIN },
+      { to: '/cards/designs', label: 'cardsDesigns', icon: 'palette', roles: ADMIN },
+      { to: '/cards/designs/new', label: 'cardsNewDesign', icon: 'plus', roles: ADMIN },
+    ],
+  },
   {
     to: '/devices',
     label: 'devices',
@@ -80,6 +93,8 @@ export const NAV: NavItem[] = [
     children: [
       { to: '/settings/profile', label: 'settingsProfile', icon: 'user', roles: ADMIN },
       { to: '/settings/password', label: 'settingsPassword', icon: 'key', roles: ADMIN },
+            { to: '/settings/telegram', label: 'settingsTelegram', icon: 'send', roles: ADMIN },
+                  { to: '/settings/health', label: 'settingsHealth', icon: 'pulse', roles: ADMIN },
     ],
   },
 ];

@@ -33,7 +33,6 @@ import type { AdminDeviceView, DeviceView, FieldDeviceView } from './devices.ser
 import { DevicesQueryService } from './devices.query';
 import type { RowsPage } from './devices.query';
 import { MonitorService } from './monitor.service';
-import type { Outcome } from './monitor.service';
 
 function actor(req: AuthedRequest): SessionUser {
   if (!req.user) throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Authentication required.' });

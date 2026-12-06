@@ -7,6 +7,7 @@ import { ThemeProvider, ThemeToggle } from './theme';
 import LoginPage from './LoginPage';
 import Dashboard from './Dashboard';
 import Footer from './Footer';
+import ErrorBoundary from './ErrorBoundary';
 import './theme.css';
 import './app.css';
 
@@ -54,7 +55,9 @@ export default function App() {
     <LangProvider>
       <ThemeProvider>
         <BrowserRouter>
-          <Root />
+          <ErrorBoundary>
+            <Root />
+          </ErrorBoundary>
         </BrowserRouter>
       </ThemeProvider>
     </LangProvider>

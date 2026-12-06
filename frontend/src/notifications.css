@@ -1,0 +1,8 @@
+.nlist{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.nbtn{display:flex;align-items:center;gap:.9rem;width:100%;padding:.75rem .9rem;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.nbtn:hover{background:var(--field)}
+.nbtn:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+.nbtn.unread{border-color:rgba(18,163,123,.55);background:rgba(18,163,123,.08)}
+.ntext{flex:1;min-width:0;display:grid;gap:.15rem}
+.ntext small{color:var(--muted)}
+.ndot{width:.7rem;height:.7rem;border-radius:50%;background:#e0506a;flex:none}

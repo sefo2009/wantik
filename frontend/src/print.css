@@ -1,0 +1,14 @@
+.sheets{display:grid;gap:1rem;overflow-x:auto;padding-bottom:1rem}
+.sheet{display:grid;box-sizing:border-box;margin-inline:auto;background:#fff;box-shadow:0 10px 30px -18px rgba(0,0,0,.5)}
+.print-bar{display:grid;gap:.8rem}
+@media print{
+  html,body{background:#fff!important}
+  .sb,.tb,.foot,.sb-scrim,.noprint,.net{display:none!important}
+  .app,.app.collapsed{display:block!important}
+  .app-main,.app-content{display:block!important;padding:0!important;margin:0!important;min-height:0!important}
+  .sheets{display:block;overflow:visible;padding:0}
+  .sheet{margin:0;box-shadow:none;break-after:page;page-break-after:always}
+  .sheet:last-child{break-after:auto;page-break-after:auto}
+  .card-pv{box-shadow:none!important;border-radius:0!important;border:.2mm solid rgba(0,0,0,.3)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .card-pv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

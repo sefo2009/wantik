@@ -1,0 +1,8 @@
+.fd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
+.fd-card{display:grid;gap:.6rem;padding:.9rem 1rem;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:0 12px 26px -22px rgba(0,0,0,.5)}
+.fd-card.off{border-color:rgba(229,86,111,.55)}
+.fd-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.fd-top b{min-width:0;overflow-wrap:anywhere}
+.fd-dot{flex:none;width:.85rem;height:.85rem;border-radius:50%;background:#8a9a90}
+.fd-dot.on{background:#12a37b}.fd-dot.bad{background:#e5566f}.fd-dot.draft{background:#e59a14}
+.fd-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}

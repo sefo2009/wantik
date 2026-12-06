@@ -193,6 +193,16 @@ export class SupportService {
       [areaId, side, user.id, text, dto.attachmentId ?? null],
     );
     const id = Number(rows[0].id);
+        if (side === 'area') {
+      const a: Array<{ name: string }> = await this.db.query(`SELECT name FROM areas WHERE id = $1`, [areaId]);
+      const snippet = text ?? '📎';
+      // Already marked as read: the bell counts support messages itself, this row only feeds Telegram.
+      await this.db.query(
+        `INSERT INTO notifications (kind, severity, title, ref_type, ref_id, read_at)
+         VALUES ('support_message', 'info', $1, 'area', $2, now())`,
+        [`${a[0]?.name ?? ''}: ${snippet}`.slice(0, 190), areaId],
+      );
+    }
     await this.markRead(user, areaId);
     const page = await this.messages(user, areaId, id - 1);
     return page.items[0];

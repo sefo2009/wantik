@@ -148,6 +148,10 @@ export class ServerOpsService implements OnModuleInit, OnModuleDestroy {
 
   private async checkRow(r: CheckRow, force: boolean): Promise<boolean> {
     const ok = await this.reachable(r);
+        const before: Array<{ status: string }> = await this.db.query(
+      `SELECT status FROM server_status WHERE server_id = $1`,
+      [r.id],
+    );
     await this.db.query(
       `INSERT INTO server_status (server_id, status, last_check_at, last_online_at, consecutive_failures)
        VALUES ($1, CASE WHEN $2::boolean THEN 'online' ELSE 'offline' END, now(),
@@ -162,6 +166,19 @@ export class ServerOpsService implements OnModuleInit, OnModuleDestroy {
          consecutive_failures = CASE WHEN $2::boolean THEN 0 ELSE server_status.consecutive_failures + 1 END`,
       [r.id, ok, force],
     );
+        const after: Array<{ status: string }> = await this.db.query(
+      `SELECT status FROM server_status WHERE server_id = $1`,
+      [r.id],
+    );
+    const was = before[0]?.status;
+    const now = after[0]?.status;
+    if (now && was !== now && (was !== undefined || now === 'offline')) {
+      await this.db.query(
+        `INSERT INTO notifications (kind, severity, title, ref_type, ref_id)
+         SELECT $2::text, $3::text, s.name, 'server', s.id::text FROM servers s WHERE s.id = $1 AND s.notify_enabled`,
+        [r.id, now === 'online' ? 'server_online' : 'server_offline', now === 'online' ? 'info' : 'critical'],
+      );
+    }
 
     if (force && ok && r.api_mode === 'api' && r.username && r.password_enc) {
       try {

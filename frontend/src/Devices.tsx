@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { listAreas } from './api';
 import type { Area, SessionUser } from './api';
 import { listServers } from './serversApi';
@@ -22,6 +23,7 @@ import { DV } from './devicesText';
 import { DT } from './devicesTableText';
 import { MX } from './moreText';
 import './monitor.css';
+import './areas.css';
 
 type Dialog =
   | { kind: 'form'; device: DeviceRow | null }
@@ -49,6 +51,7 @@ export default function Devices({ user }: { user: SessionUser }) {
   const t = DT[lang];
   const g = MX[lang];
   const admin = user.role === 'admin';
+    const navigate = useNavigate();
 
   const [data, setData] = useState<DeviceRowsPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -245,7 +248,7 @@ export default function Devices({ user }: { user: SessionUser }) {
     <div className="cell-main">
       <span className="av" aria-hidden="true"><Icon name="devices" size={18} /></span>
       <div>
-        <b>{d.name}</b>
+        <button type="button" className="name-link" onClick={() => navigate(`/map?device=${d.id}`)}><b>{d.name}</b></button>
         {d.deviceType && <small>{d.deviceType}</small>}
       </div>
     </div>
@@ -305,6 +308,7 @@ export default function Devices({ user }: { user: SessionUser }) {
 
   const menu = (d: DeviceRow): MenuItem[] => [
     { label: t.opCheck, icon: 'pulse', disabled: d.isDraft || checking, onClick: () => void runCheck([d.id]) },
+        { label: lang === 'ar' ? 'عرض على الخريطة' : 'Show on map', icon: 'map', onClick: () => navigate(`/map?device=${d.id}`) },
     { label: x.edit, icon: 'edit', onClick: () => { setNotice(null); setDialog({ kind: 'form', device: d }); } },
     { label: x.remove, icon: 'trash', danger: true, onClick: () => { setNotice(null); setDialog({ kind: 'delete', device: d }); } },
   ];
