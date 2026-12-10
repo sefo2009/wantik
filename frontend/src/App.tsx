@@ -9,7 +9,7 @@ import Dashboard from './Dashboard';
 import Footer from './Footer';
 import ErrorBoundary from './ErrorBoundary';
 import './theme.css';
-// import "./app.css";
+import "./app.css";
 
 function Root() {
   const { t } = useLang();
